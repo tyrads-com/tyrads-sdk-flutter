@@ -73,7 +73,7 @@ class NetworkCommon {
         final int statusCode = response.statusCode ?? 0;
 
         response.data;
-        if (statusCode == 200 || statusCode == 201) {
+        if (statusCode == 200 || statusCode == 201 || statusCode == 403) {
           return handler.next(response);
         }
 
