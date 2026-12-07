@@ -12,7 +12,7 @@ class AcmoConfig {
   static const STAGING_BASE_URL = "https://api.stage.tyrads.com/v$API_VERSION/";
   static const WEB_URL = "v4.sdk.tyrads.com";
   static const STAGING_WEB_URL =
-      "refactor-sdk-v4-refinement.tyr-sdk-webapp-v4.pages.dev";
+      "staging.tyr-sdk-webapp-monorepo-v4.pages.dev";
   static const PRIMARY_COLOR =
       Color.fromARGB(255, 0, 36, 51); // Color(0xFF149CD4);
   static const PRIMARY_COLOR_LIGHT =

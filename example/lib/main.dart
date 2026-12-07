@@ -26,60 +26,99 @@ const List<Map<String, String>> configOptions = [
   {'label': 'Belanda 3', 'value': 'belanda3'},
 ];
 
-Map<String, String> _getConfigKeys(String selectedConfig) {
-  final isAndroid = defaultTargetPlatform == TargetPlatform.android;
+Map<String, String> _creds(String apiKey, String apiSecret, String encKey) => {
+      'apiKey': apiKey,
+      'apiSecret': apiSecret,
+      'encKey': encKey,
+    };
 
-  switch (selectedConfig) {
-    case 'tyrreward':
-      return isAndroid
-          ? {
-              'apiKey': Env.ANDROID_TYRREWARD_SDK_KEY,
-              'apiSecret': Env.ANDROID_TYRREWARD_SDK_SECRET,
-              'encKey': Env.ANDROID_TYRREWARD_SDK_ENC_KEY
-            }
-          : {
-              'apiKey': Env.IOS_TYRREWARD_SDK_KEY,
-              'apiSecret': Env.IOS_TYRREWARD_SDK_SECRET,
-              'encKey': Env.IOS_TYRREWARD_SDK_ENC_KEY
-            };
-    case 'belanda2':
-      return isAndroid
-          ? {
-              'apiKey': Env.ANDROID_BELANDA2_TYRADS_SDK_KEY,
-              'apiSecret': Env.ANDROID_BELANDA2_TYRADS_SDK_SECRET,
-              'encKey': Env.ANDROID_BELANDA2_TYRADS_SDK_ENC_KEY
-            }
-          : {
-              'apiKey': Env.IOS_BELANDA2_TYRADS_SDK_KEY,
-              'apiSecret': Env.IOS_BELANDA2_TYRADS_SDK_SECRET,
-              'encKey': Env.IOS_BELANDA2_TYRADS_SDK_ENC_KEY
-            };
-    case 'belanda3':
-      return isAndroid
-          ? {
-              'apiKey': Env.ANDROID_BELANDA3_TYRADS_SDK_KEY,
-              'apiSecret': Env.ANDROID_BELANDA3_TYRADS_SDK_SECRET,
-              'encKey': Env.ANDROID_BELANDA3_TYRADS_SDK_ENC_KEY
-            }
-          : {
-              'apiKey': Env.IOS_BELANDA3_TYRADS_SDK_KEY,
-              'apiSecret': Env.IOS_BELANDA3_TYRADS_SDK_SECRET,
-              'encKey': Env.IOS_BELANDA3_TYRADS_SDK_ENC_KEY
-            };
-    case 'belanda1':
-    default:
-      return isAndroid
-          ? {
-              'apiKey': Env.ANDROID_BELANDA1_TYRADS_SDK_KEY,
-              'apiSecret': Env.ANDROID_BELANDA1_TYRADS_SDK_SECRET,
-              'encKey': Env.ANDROID_BELANDA1_TYRADS_SDK_ENC_KEY
-            }
-          : {
-              'apiKey': Env.IOS_BELANDA1_TYRADS_SDK_KEY,
-              'apiSecret': Env.IOS_BELANDA1_TYRADS_SDK_SECRET,
-              'encKey': Env.IOS_BELANDA1_TYRADS_SDK_ENC_KEY
-            };
-  }
+Map<String, String> _getConfigKeys(String selectedConfig,
+    {String environment = 'Production'}) {
+  final isAndroid = defaultTargetPlatform == TargetPlatform.android;
+  final isStaging = environment == 'Staging';
+
+  return switch ((selectedConfig, isAndroid, isStaging)) {
+    ('tyrreward', true, true) => _creds(
+        Env.ANDROID_TYRREWARD_STAG_SDK_KEY,
+        Env.ANDROID_TYRREWARD_STAG_SDK_SECRET,
+        Env.ANDROID_TYRREWARD_STAG_SDK_ENC_KEY,
+      ),
+    ('tyrreward', true, false) => _creds(
+        Env.ANDROID_TYRREWARD_PROD_SDK_KEY,
+        Env.ANDROID_TYRREWARD_PROD_SDK_SECRET,
+        Env.ANDROID_TYRREWARD_PROD_SDK_ENC_KEY,
+      ),
+    ('tyrreward', false, true) => _creds(
+        Env.IOS_TYRREWARD_STAG_SDK_KEY,
+        Env.IOS_TYRREWARD_STAG_SDK_SECRET,
+        Env.IOS_TYRREWARD_STAG_SDK_ENC_KEY,
+      ),
+    ('tyrreward', false, false) => _creds(
+        Env.IOS_TYRREWARD_PROD_SDK_KEY,
+        Env.IOS_TYRREWARD_PROD_SDK_SECRET,
+        Env.IOS_TYRREWARD_PROD_SDK_ENC_KEY,
+      ),
+    ('belanda2', true, true) => _creds(
+        Env.ANDROID_BELANDA2_STAG_SDK_KEY,
+        Env.ANDROID_BELANDA2_STAG_SDK_SECRET,
+        Env.ANDROID_BELANDA2_STAG_SDK_ENC_KEY,
+      ),
+    ('belanda2', true, false) => _creds(
+        Env.ANDROID_BELANDA2_PROD_SDK_KEY,
+        Env.ANDROID_BELANDA2_PROD_SDK_SECRET,
+        Env.ANDROID_BELANDA2_PROD_SDK_ENC_KEY,
+      ),
+    ('belanda2', false, true) => _creds(
+        Env.IOS_BELANDA2_STAG_SDK_KEY,
+        Env.IOS_BELANDA2_STAG_SDK_SECRET,
+        Env.IOS_BELANDA2_STAG_SDK_ENC_KEY,
+      ),
+    ('belanda2', false, false) => _creds(
+        Env.IOS_BELANDA2_PROD_SDK_KEY,
+        Env.IOS_BELANDA2_PROD_SDK_SECRET,
+        Env.IOS_BELANDA2_PROD_SDK_ENC_KEY,
+      ),
+    ('belanda3', true, true) => _creds(
+        Env.ANDROID_BELANDA3_STAG_SDK_KEY,
+        Env.ANDROID_BELANDA3_STAG_SDK_SECRET,
+        Env.ANDROID_BELANDA3_STAG_SDK_ENC_KEY,
+      ),
+    ('belanda3', true, false) => _creds(
+        Env.ANDROID_BELANDA3_PROD_SDK_KEY,
+        Env.ANDROID_BELANDA3_PROD_SDK_SECRET,
+        Env.ANDROID_BELANDA3_PROD_SDK_ENC_KEY,
+      ),
+    ('belanda3', false, true) => _creds(
+        Env.IOS_BELANDA3_STAG_SDK_KEY,
+        Env.IOS_BELANDA3_STAG_SDK_SECRET,
+        Env.IOS_BELANDA3_STAG_SDK_ENC_KEY,
+      ),
+    ('belanda3', false, false) => _creds(
+        Env.IOS_BELANDA3_PROD_SDK_KEY,
+        Env.IOS_BELANDA3_PROD_SDK_SECRET,
+        Env.IOS_BELANDA3_PROD_SDK_ENC_KEY,
+      ),
+    (_, true, true) => _creds(
+        Env.ANDROID_BELANDA1_STAG_SDK_KEY,
+        Env.ANDROID_BELANDA1_STAG_SDK_SECRET,
+        Env.ANDROID_BELANDA1_STAG_SDK_ENC_KEY,
+      ),
+    (_, true, false) => _creds(
+        Env.ANDROID_BELANDA1_PROD_SDK_KEY,
+        Env.ANDROID_BELANDA1_PROD_SDK_SECRET,
+        Env.ANDROID_BELANDA1_PROD_SDK_ENC_KEY,
+      ),
+    (_, false, true) => _creds(
+        Env.IOS_BELANDA1_STAG_SDK_KEY,
+        Env.IOS_BELANDA1_STAG_SDK_SECRET,
+        Env.IOS_BELANDA1_STAG_SDK_ENC_KEY,
+      ),
+    (_, false, false) => _creds(
+        Env.IOS_BELANDA1_PROD_SDK_KEY,
+        Env.IOS_BELANDA1_PROD_SDK_SECRET,
+        Env.IOS_BELANDA1_PROD_SDK_ENC_KEY,
+      ),
+  };
 }
 
 Future<String> _getUserId() async {
@@ -120,7 +159,8 @@ Future<void> initializeTyrads({
 }) async {
   final prefs = await SharedPreferences.getInstance();
   final configKeys = _getConfigKeys(
-      prefs.getString('selectedConfig') ?? 'belanda1');
+      prefs.getString('selectedConfig') ?? 'belanda1',
+      environment: environment);
   final finalApiKey =
       (apiKey != null && apiKey.isNotEmpty) ? apiKey : configKeys['apiKey']!;
   final finalApiSecret = (apiSecret != null && apiSecret.isNotEmpty)
@@ -297,13 +337,14 @@ class _MyHomePageState extends State<MyHomePage> {
     }
 
     final storedEnv = prefs.getString('selectedEnvironment');
+    final envToUse = storedEnv ?? selectedEnvironment;
     if (storedEnv != null && storedEnv != selectedEnvironment) {
       setState(() {
         selectedEnvironment = storedEnv;
       });
     }
 
-    final configKeys = _getConfigKeys(configToUse);
+    final configKeys = _getConfigKeys(configToUse, environment: envToUse);
     final userId = prefs.getString('tyrads_user_id') ?? _defaultUserId;
 
     setState(() {
@@ -316,7 +357,7 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   Future<void> _onConfigChange(String value) async {
-    final newKeys = _getConfigKeys(value);
+    final newKeys = _getConfigKeys(value, environment: selectedEnvironment);
     setState(() {
       selectedConfig = value;
       apiKeyController.text = newKeys['apiKey']!;
@@ -551,23 +592,22 @@ class _MyHomePageState extends State<MyHomePage> {
                 EnvironmentDropdown(
                   selectedEnvironment: selectedEnvironment,
                   onEnvironmentSelected: (newEnv) async {
+                    final newKeys =
+                        _getConfigKeys(selectedConfig, environment: newEnv);
                     setState(() {
                       selectedEnvironment = newEnv;
+                      apiKeyController.text = newKeys['apiKey']!;
+                      apiSecretController.text = newKeys['apiSecret']!;
+                      encKeyController.text = newKeys['encKey']!;
                       isReady = false;
                     });
                     final prefs = await SharedPreferences.getInstance();
                     await prefs.setString('selectedEnvironment', newEnv);
                     clearTyradsCache();
                     await initializeTyrads(
-                      apiKey: apiKeyController.text.isEmpty
-                          ? null
-                          : apiKeyController.text,
-                      apiSecret: apiSecretController.text.isEmpty
-                          ? null
-                          : apiSecretController.text,
-                      encKey: encKeyController.text.isEmpty
-                          ? null
-                          : encKeyController.text,
+                      apiKey: newKeys['apiKey']!,
+                      apiSecret: newKeys['apiSecret']!,
+                      encKey: newKeys['encKey']!,
                       environment: newEnv,
                     );
                     setState(() {
