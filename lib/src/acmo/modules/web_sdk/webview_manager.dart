@@ -55,29 +55,40 @@ class WebViewManager {
         host == 'tyrads.com';
   }
 
+  static const List<String> _iosExternalHosts = [
+    'apps.apple.com',
+    'itunes.apple.com',
+    'intercom.help',
+  ];
+
+  bool _isExternalHostOnIOS(String host) {
+    final normalizedHost = host.toLowerCase();
+    return _iosExternalHosts.any(
+      (externalHost) =>
+          normalizedHost == externalHost ||
+          normalizedHost.endsWith('.$externalHost'),
+    );
+  }
+
+  bool _shouldAllowNavigation(Uri uri) {
+    final String host = uri.host;
+    if (AcmoPlatform.isIOS) {
+      return (uri.scheme == 'https' || uri.scheme == 'http') &&
+          !_isExternalHostOnIOS(host);
+    }
+    return _isSdkHost(host);
+  }
+
   Future<NavigationActionPolicy?> shouldOverrideUrlLoading(
       InAppWebViewController controller,
       NavigationAction navigationAction) async {
     final Uri uri = navigationAction.request.url!;
-    final String host = uri.host;
 
-    if (AcmoPlatform.isIOS) {
-      if (uri.scheme == "https" || uri.scheme == "http"){
-        if (!host.contains("apps.apple.com") || !host.contains("itunes.apple.com")) {
-          return NavigationActionPolicy.ALLOW;
-        }
-      }
-      await launchUrlString(
-        uri.toString(),
-        mode: LaunchMode.externalApplication,
-      );
-      return NavigationActionPolicy.CANCEL;
-    }
-
-    if (_isSdkHost(host)) {
-      debugPrint('[WebView] Allowing internal SDK navigation: $uri');
+    if (_shouldAllowNavigation(uri)) {
+      debugPrint('[WebView] Allowing navigation: $uri');
       return NavigationActionPolicy.ALLOW;
     }
+
     debugPrint('[WebView] Opening external URL: $uri');
     await launchUrlString(
       uri.toString(),
