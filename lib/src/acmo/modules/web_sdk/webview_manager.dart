@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:tyrads_sdk/src/acmo/core/helpers/platform.dart';
+import 'package:tyrads_sdk/src/app_config.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 class WebViewManager {
@@ -49,11 +50,12 @@ class WebViewManager {
         ),
       ]);
 
-  bool _isSdkHost(String host) {
-    return host.endsWith('.tyrads.com') ||
-        host.endsWith('.tyr-sdk-webapp-v4.pages.dev') ||
-        host == 'tyrads.com';
-  }
+  static const List<String> _sdkDomains = [
+    'tyrads.com',
+    'tyr-sdk-webapp-monorepo-v4.pages.dev',
+    AcmoConfig.WEB_URL,
+    AcmoConfig.STAGING_WEB_URL,
+  ];
 
   static const List<String> _iosExternalHosts = [
     'apps.apple.com',
@@ -61,14 +63,18 @@ class WebViewManager {
     'intercom.help',
   ];
 
-  bool _isExternalHostOnIOS(String host) {
+  bool _matchesAnyDomain(String host, List<String> domains) {
     final normalizedHost = host.toLowerCase();
-    return _iosExternalHosts.any(
-      (externalHost) =>
-          normalizedHost == externalHost ||
-          normalizedHost.endsWith('.$externalHost'),
+    return domains.any(
+      (domain) =>
+          normalizedHost == domain || normalizedHost.endsWith('.$domain'),
     );
   }
+
+  bool _isSdkHost(String host) => _matchesAnyDomain(host, _sdkDomains);
+
+  bool _isExternalHostOnIOS(String host) =>
+      _matchesAnyDomain(host, _iosExternalHosts);
 
   bool _shouldAllowNavigation(Uri uri) {
     final String host = uri.host;
