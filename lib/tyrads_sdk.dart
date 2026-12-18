@@ -1,4 +1,3 @@
-
 library tyrads_sdk;
 
 import 'dart:async';
@@ -16,6 +15,7 @@ import 'package:tyrads_sdk/src/acmo/core/aes_encrypt.dart';
 import 'package:tyrads_sdk/src/acmo/core/app.dart';
 import 'package:tyrads_sdk/src/acmo/core/constants/endpoint_name.dart';
 import 'package:tyrads_sdk/src/acmo/core/constants/key_names.dart';
+import 'package:tyrads_sdk/src/acmo/core/helpers/blocked_user_handler.dart';
 import 'package:tyrads_sdk/src/acmo/core/helpers/colors.dart';
 import 'package:tyrads_sdk/src/acmo/core/helpers/formatted_locale_code.dart';
 import 'package:tyrads_sdk/src/acmo/core/helpers/platform.dart';
@@ -60,10 +60,11 @@ class Tyrads {
 
   GlobalKey<NavigatorState>? _navigatorKey;
   GlobalKey<NavigatorState> get navKey {
-    assert(_navigatorKey != null, 'Tyrads.instance.init() must be called before accessing navKey.');
+    assert(_navigatorKey != null,
+        'Tyrads.instance.init() must be called before accessing navKey.');
     return _navigatorKey!;
   }
-  
+
   final offerwallKey = GlobalKey<NavigatorState>();
   bool newUser = false;
   String? apiKey;
@@ -99,6 +100,7 @@ class Tyrads {
   var _isInitCalled = false;
   var _isLoginCalled = false;
   var isLoginSuccessful = false;
+  bool isBlocked = false;
   late SharedPreferences prefs;
   TyradsLaunchMode? launchMode;
   bool _isSecure = false;
@@ -112,8 +114,9 @@ class Tyrads {
   static Tyrads get instance => _singleton;
 
   late String selectedLanguage;
-  
-  Stream<Map<String, dynamic>> get onNotification => TyradsSdkPlatform.instance.onPushEvent();
+
+  Stream<Map<String, dynamic>> get onNotification =>
+      TyradsSdkPlatform.instance.onPushEvent();
 
   Future<void> init({
     required GlobalKey<NavigatorState> navigatorKey,
@@ -122,7 +125,8 @@ class Tyrads {
     String? encryptionKey,
     String? engagementId,
     String? placementId,
-    @Deprecated('Use updateMediaSourceFromMMP instead.') TyradsMediaSourceInfo? mediaSourceInfo,
+    @Deprecated('Use updateMediaSourceFromMMP instead.')
+    TyradsMediaSourceInfo? mediaSourceInfo,
     TyradsUserInfo? userInfo,
     TyradsConfig? config,
     TyradsLaunchMode? launchMode,
@@ -132,10 +136,12 @@ class Tyrads {
     assert(apiKey.isNotEmpty, 'apiKey cannot be empty.');
     assert(apiSecret.isNotEmpty, 'apiSecret cannot be empty.');
     if (engagementId != null && engagementId.isNotEmpty) {
-      assert(int.tryParse(engagementId) != null, 'engagementId must be a valid integer string.');
+      assert(int.tryParse(engagementId) != null,
+          'engagementId must be a valid integer string.');
     }
     if (placementId != null && placementId.isNotEmpty) {
-      assert(int.tryParse(placementId) != null, 'placementId must be a valid integer string.');
+      assert(int.tryParse(placementId) != null,
+          'placementId must be a valid integer string.');
     }
 
     _isInitCalled = true;
@@ -159,7 +165,7 @@ class Tyrads {
     if (AcmoPlatform.isAndroid) {
       this.config = config ?? TyradsConfig();
       final integrityToken =
-      await TyradsSdkPlatform.instance.getPlayIntegrityToken();
+          await TyradsSdkPlatform.instance.getPlayIntegrityToken();
       await prefs.setString(AcmoKeyNames.PLAY_INTEGRITY_TOKEN, integrityToken);
     }
 
@@ -172,8 +178,8 @@ class Tyrads {
     }
 
     dio = NetworkCommon().dio;
-    selectedLanguage = prefs.getString(AcmoKeyNames.LANGUAGE) ??
-        getFormattedLocaleCode();
+    selectedLanguage =
+        prefs.getString(AcmoKeyNames.LANGUAGE) ?? getFormattedLocaleCode();
     log("[Tyrads SDK] Selected Language: $selectedLanguage");
     WidgetsFlutterBinding.ensureInitialized();
     debugPrint("[Tyrads SDK] Selected Language: $selectedLanguage");
@@ -197,7 +203,8 @@ class Tyrads {
   }
 
   Future<bool> loginUser({String? userID = ""}) async {
-    assert(_isInitCalled, 'Tyrads.instance.init() must be called before loginUser().');
+    assert(_isInitCalled,
+        'Tyrads.instance.init() must be called before loginUser().');
     try {
       if (!_isInitCalled) {
         debugPrint("[Tyrads SDK] Make sure init method is called first");
@@ -229,7 +236,7 @@ class Tyrads {
       if (!kIsWeb) {
         try {
           isLimitAdTrackingEnabled =
-          await AdvertisingId.isLimitAdTrackingEnabled;
+              await AdvertisingId.isLimitAdTrackingEnabled;
           advertisingId = await AdvertisingId.id(true);
         } on PlatformException {
           debugPrint("Failed to get advertising id");
@@ -246,8 +253,7 @@ class Tyrads {
 
       if (!kIsWeb) {
         final deviceDetailsController = AcmoDeviceDetailsController();
-        final deviceDetails =
-        await deviceDetailsController.getDeviceDetails();
+        final deviceDetails = await deviceDetailsController.getDeviceDetails();
         fd["deviceData"] = deviceDetails;
 
         if (isLimitAdTrackingEnabled == true && AcmoPlatform.isIOS) {
@@ -319,12 +325,30 @@ class Tyrads {
       if (userInfo?.gender != null) fd["gender"] = userInfo?.gender;
       final encKey = prefs.getString(AcmoKeyNames.ENCRYPTION_KEY) ?? "";
       final body =
-      _isSecure ? await AcmoEncrypt(encKey).encryptDataAESGCM(fd) : fd;
+          _isSecure ? await AcmoEncrypt(encKey).encryptDataAESGCM(fd) : fd;
 
-      final response =
-      await dio.post(AcmoEndpointNames.INITIALIZE, data: body);
+      final response = await dio.post(
+        AcmoEndpointNames.INITIALIZE,
+        data: body,
+        options: Options(
+          validateStatus: (status) =>
+              status != null &&
+              ((status >= 200 && status < 300) || status == 403),
+        ),
+      );
+      log(response.statusCode.toString());
 
-      if (response.statusCode == 200) {
+      final statusCode = response.statusCode ?? 0;
+      final responseData = response.data;
+      final bool isBlockedResponse = statusCode == 403 ||
+          (responseData is Map &&
+              (responseData['code'] == 403 ||
+                  responseData['errorCode'] == 'ES1014' ||
+                  responseData['data']?['accessStatus'] == 'blocked'));
+
+      if (isBlockedResponse) {
+        BlockedUserHandler.handle(responseData, userID);
+      } else if (statusCode == 200 || statusCode == 201) {
         loginData = AcmoInitModel.fromJson(response.data);
 
         publisherUserID = loginData.data.accountInfo.publisherUserId;
@@ -337,14 +361,13 @@ class Tyrads {
         colorMain = loginData.data.appInfo.mainColor.toColor();
         colorHeaderBg = loginData.data.appInfo.headerColor.toColor();
         colorHeaderFg = acmoGetFontColorForBackground(colorHeaderBg);
-        colorPremium =
-            loginData.data.appInfo.premiumColor.toColor() ??
-                const Color(0xff02B5BE);
+        colorPremium = loginData.data.appInfo.premiumColor.toColor() ??
+            const Color(0xff02B5BE);
         colorPremiumFg = acmoGetFontColorForBackground(colorPremium);
 
         final privacyAccepted = prefs.getBool(
-            AcmoKeyNames.PRIVACY_ACCEPTED_FOR_USER_ID +
-                Tyrads.instance.publisherUserID) ??
+                AcmoKeyNames.PRIVACY_ACCEPTED_FOR_USER_ID +
+                    Tyrads.instance.publisherUserID) ??
             false;
         if (privacyAccepted) {
           AcmoControllerUsageStats().saveUsageStats();
@@ -360,9 +383,19 @@ class Tyrads {
             });
           });
         });
-
       }
     } catch (e) {
+      if (e is DioException &&
+          (e.response?.statusCode == 403 ||
+              (e.response?.data is Map &&
+                  (e.response?.data['code'] == 403 ||
+                      e.response?.data['errorCode'] == 'ES1014' ||
+                      e.response?.data['data']?['accessStatus'] ==
+                          'blocked')))) {
+        if (BlockedUserHandler.handle(e.response?.data, userID)) {
+          return isLoginSuccessful;
+        }
+      }
       debugPrint("Error initializing: ${e.toString()}");
       isLoginSuccessful = false;
     } finally {
@@ -374,14 +407,18 @@ class Tyrads {
   }
 
   Future<void> logoutUser() async {
-    assert(_isInitCalled, 'Tyrads.instance.init() must be called before logoutUser().');
+    assert(_isInitCalled,
+        'Tyrads.instance.init() must be called before logoutUser().');
     await prefs.remove(AcmoKeyNames.USER_ID);
     await prefs.remove(AcmoKeyNames.TOKEN);
     publisherUserID = '';
+    token = '';
+    isBlocked = false;
     isLoginSuccessful = false;
   }
 
-  void setLaunchMode(TyradsLaunchMode launchMode) => this.launchMode = launchMode;
+  void setLaunchMode(TyradsLaunchMode launchMode) =>
+      this.launchMode = launchMode;
 
   void setNewUser(bool newUser) => this.newUser = newUser;
 
@@ -399,9 +436,7 @@ class Tyrads {
       host: host,
       queryParameters: {
         'token': token,
-        'to': campaignID == null
-            ? currentRoute
-            : '$currentRoute/$campaignID',
+        'to': campaignID == null ? currentRoute : '$currentRoute/$campaignID',
         'placementId': placementId,
         'lang': selectedLanguage,
       },
@@ -415,20 +450,22 @@ class Tyrads {
     );
   }
 
-
   Future<void> showOffers({
     int? campaignID,
     String? route,
     TyradsLaunchMode? launchMode,
   }) async {
-    assert(_isInitCalled, 'Tyrads.instance.init() must be called before showOffers().');
-    assert(_isLoginCalled, 'Tyrads.instance.loginUser() must be called before showOffers().');
+    assert(_isInitCalled,
+        'Tyrads.instance.init() must be called before showOffers().');
+    assert(_isLoginCalled,
+        'Tyrads.instance.loginUser() must be called before showOffers().');
     FCMManager.clearPendingDeepLink();
 
     try {
       final liveCtx = navKey.currentContext;
       if (liveCtx == null) {
-        debugPrint("[Tyrads SDK] No valid BuildContext found for showOffers. Make sure the navigatorKey is correctly attached.");
+        debugPrint(
+            "[Tyrads SDK] No valid BuildContext found for showOffers. Make sure the navigatorKey is correctly attached.");
         return;
       }
       if (!_isLoginCalled) {
@@ -440,25 +477,26 @@ class Tyrads {
       this.campaignID = campaignID;
       this.route = route ?? TyradsDeepRoutes.OFFERS;
 
-      final requestedUri =
-      getWebUri(campaignID: campaignID, route: this.route);
+      final requestedUri = getWebUri(campaignID: campaignID, route: this.route);
       webURI = requestedUri;
 
-      final ready =
-      await OnboardingCheck.instance.checkOnboardingStatus();
+      final ready = await OnboardingCheck.instance.checkOnboardingStatus();
       if (ready == false) {
         debugPrint("[Tyrads SDK] Onboarding not completed");
         return;
       }
 
-      if (launchMode == TyradsLaunchMode.externalBrowser || this.launchMode == TyradsLaunchMode.externalBrowser) {
+      if (launchMode == TyradsLaunchMode.externalBrowser ||
+          this.launchMode == TyradsLaunchMode.externalBrowser) {
         if (await canLaunchUrl(requestedUri)) {
-          debugPrint("[Tyrads SDK] Opening external browser URL: $requestedUri");
+          debugPrint(
+              "[Tyrads SDK] Opening external browser URL: $requestedUri");
           await launchUrl(requestedUri, mode: LaunchMode.externalApplication);
           track(TyradsActivity.opened);
           return;
         } else {
-          debugPrint("[Tyrads SDK] Could not launch external browser for URI: $requestedUri");
+          debugPrint(
+              "[Tyrads SDK] Could not launch external browser for URI: $requestedUri");
         }
       }
 
@@ -495,7 +533,8 @@ class Tyrads {
   }
 
   bool back({dynamic result}) {
-    assert(_isInitCalled, 'Tyrads.instance.init() must be called before back().');
+    assert(
+        _isInitCalled, 'Tyrads.instance.init() must be called before back().');
     final internalNavigator = offerwallKey.currentState;
     if (internalNavigator != null && internalNavigator.canPop()) {
       internalNavigator.pop(result);
@@ -544,7 +583,8 @@ class Tyrads {
   ///
   /// Supported codes: en, es, id, ja, ko, zh-Hans-CN.
   Future<void> changeLanguage(String languageCode) async {
-    assert(_isInitCalled, 'Tyrads.instance.init() must be called before changeLanguage().');
+    assert(_isInitCalled,
+        'Tyrads.instance.init() must be called before changeLanguage().');
     prefs = await SharedPreferences.getInstance();
     selectedLanguage = languageCode;
     await LocalizationService().changeLanguage(selectedLanguage);

@@ -71,7 +71,8 @@ class _AcmoAppState extends State<AcmoApp> {
                             Tyrads.instance.publisherUserID) ??
                     false;
                 if (privacyAccepted ||
-                    Tyrads.instance.config.skipInitialPages == true) {
+                    Tyrads.instance.config.skipInitialPages == true ||
+                    Tyrads.instance.isBlocked == true) {
                   page = const AcmoWebSdk();
                 } else {
                   page = const AcmoPrivacyPolicyPage();

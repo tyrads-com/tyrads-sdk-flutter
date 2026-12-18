@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:tyrads_sdk/src/acmo/core/helpers/platform.dart';
+import 'package:tyrads_sdk/src/app_config.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 class WebViewManager {
@@ -49,35 +50,51 @@ class WebViewManager {
         ),
       ]);
 
-  bool _isSdkHost(String host) {
-    return host.endsWith('.tyrads.com') ||
-        host.endsWith('.tyr-sdk-webapp-v4.pages.dev') ||
-        host == 'tyrads.com';
+  static const List<String> _sdkDomains = [
+    'tyrads.com',
+    'tyr-sdk-webapp-monorepo-v4.pages.dev',
+    AcmoConfig.WEB_URL,
+    AcmoConfig.STAGING_WEB_URL,
+  ];
+
+  static const List<String> _iosExternalHosts = [
+    'apps.apple.com',
+    'itunes.apple.com',
+    'intercom.help',
+  ];
+
+  bool _matchesAnyDomain(String host, List<String> domains) {
+    final normalizedHost = host.toLowerCase();
+    return domains.any(
+      (domain) =>
+          normalizedHost == domain || normalizedHost.endsWith('.$domain'),
+    );
+  }
+
+  bool _isSdkHost(String host) => _matchesAnyDomain(host, _sdkDomains);
+
+  bool _isExternalHostOnIOS(String host) =>
+      _matchesAnyDomain(host, _iosExternalHosts);
+
+  bool _shouldAllowNavigation(Uri uri) {
+    final String host = uri.host;
+    if (AcmoPlatform.isIOS) {
+      return (uri.scheme == 'https' || uri.scheme == 'http') &&
+          !_isExternalHostOnIOS(host);
+    }
+    return _isSdkHost(host);
   }
 
   Future<NavigationActionPolicy?> shouldOverrideUrlLoading(
       InAppWebViewController controller,
       NavigationAction navigationAction) async {
     final Uri uri = navigationAction.request.url!;
-    final String host = uri.host;
 
-    if (AcmoPlatform.isIOS) {
-      if (uri.scheme == "https" || uri.scheme == "http"){
-        if (!host.contains("apps.apple.com") || !host.contains("itunes.apple.com")) {
-          return NavigationActionPolicy.ALLOW;
-        }
-      }
-      await launchUrlString(
-        uri.toString(),
-        mode: LaunchMode.externalApplication,
-      );
-      return NavigationActionPolicy.CANCEL;
-    }
-
-    if (_isSdkHost(host)) {
-      debugPrint('[WebView] Allowing internal SDK navigation: $uri');
+    if (_shouldAllowNavigation(uri)) {
+      debugPrint('[WebView] Allowing navigation: $uri');
       return NavigationActionPolicy.ALLOW;
     }
+
     debugPrint('[WebView] Opening external URL: $uri');
     await launchUrlString(
       uri.toString(),
